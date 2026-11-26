@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1b1640">
+<title>Which Is Bigger</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; overflow: hidden; background: #1b1640; color: #fff;
+    font: 600 16px/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+    touch-action: none; -webkit-user-select: none; user-select: none; }
+  button { font: inherit; color: inherit; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  svg.icon { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  video, #canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+  video { object-fit: cover; transform: scaleX(-1); opacity: .45; }
+
+  /* ---------- start screen ---------- */
+  #start { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; gap: 32px;
+    align-items: center; justify-content: center; background: radial-gradient(circle at 50% 30%, #3b2f8f, #1b1640); }
+  #play { width: 40vmin; height: 40vmin; max-width: 220px; max-height: 220px; min-width: 120px; min-height: 120px;
+    border-radius: 50%; background: #2fbf71; box-shadow: 0 8px 0 rgba(0,0,0,.25); }
+  #play:active { transform: translateY(4px); box-shadow: 0 4px 0 rgba(0,0,0,.25); }
+  #play svg { width: 55%; height: 55%; margin-left: 8%; }
+  #startStars { font-size: 28px; }
+
+  /* ---------- game ---------- */
+  #game { position: fixed; inset: 0; display: none; }
+  .corner { position: fixed; z-index: 3; width: 56px; height: 56px; border-radius: 50%; background: rgba(255,255,255,.18); }
+  .corner svg { width: 30px; height: 30px; }
+  #home { top: calc(12px + env(safe-area-inset-top)); left: 12px; }
+  #next { bottom: calc(16px + env(safe-area-inset-bottom)); right: 12px; }
+  #starCount { position: fixed; z-index: 3; top: calc(16px + env(safe-area-inset-top)); right: 16px;
+    font-size: 30px; text-shadow: 0 2px 6px rgba(0,0,0,.5); }
+
+  #cards { position: fixed; z-index: 2; top: calc(80px + env(safe-area-inset-top)); left: 0; right: 0;
+    display: flex; justify-content: space-between; padding: 0 3vw; pointer-events: none; }
+  .card { width: 45vw; display: flex; flex-direction: column; align-items: center; gap: 2vmin;
+    padding: 2.5vmin 1vmin 3vmin; border-radius: 28px; background: rgba(20,14,60,.72);
+    border: 6px solid transparent; transition: background .3s, border-color .15s; }
+  .card.pick { border-color: #ffd84d; }
+  .card.win { background: rgba(47,191,113,.85); }
+  .card.shake { animation: shake .5s; }
+  @keyframes shake { 20%, 60% { transform: translateX(-12px); } 40%, 80% { transform: translateX(12px); } }
+  .num { font-size: min(24vmin, 160px); font-weight: 800; line-height: 1; }
+  /* tens as rods of 10, ones as dots in rows of 5 */
+  .rods { display: flex; gap: 1vmin; }
+  .rod { display: grid; grid-template-rows: repeat(10, 1fr); gap: 2px; width: min(3vmin, 18px); height: min(25vmin, 150px); }
+  .rod i { background: #ff8a3d; border-radius: 3px; }
+  .dots { display: grid; grid-template-columns: repeat(5, auto); gap: 1.2vmin; }
+  .dot { width: min(4.5vmin, 28px); height: min(4.5vmin, 28px); border-radius: 50%; background: #ffd84d; }
+
+  #bubble { position: fixed; z-index: 2; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom));
+    transform: translateX(-50%); width: min(26vmin, 150px); height: min(26vmin, 150px); }
+  #bubble svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+  #bubble circle { fill: rgba(20,14,60,.72); stroke-width: 9; }
+  #ringBg { stroke: rgba(255,255,255,.2); }
+  #ring { stroke: #2fbf71; stroke-linecap: round; fill: none !important; }
+  #hint { position: fixed; z-index: 2; left: 50%; top: 60%; transform: translateX(-50%);
+    font-size: min(18vmin, 100px); display: none; animation: bob 1s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translate(-50%, -12px); } }
+  #tut { position: fixed; z-index: 2; top: 58%; font-size: min(30vmin, 200px); display: none;
+    animation: pulse 1.2s ease-in-out infinite; filter: drop-shadow(0 6px 20px rgba(0,0,0,.5)); pointer-events: none; }
+  @keyframes pulse { 50% { transform: scale(1.15) translateY(-10px); } }
+
+  #loading { position: fixed; z-index: 4; inset: 0; display: none; pointer-events: none; align-items: center; justify-content: center;
+    background: rgba(27,22,64,.85); font-size: 70px; }
+  #loading span { animation: spin 1.2s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* celebration */
+  .fly { position: fixed; z-index: 6; bottom: -80px; pointer-events: none; font-size: 56px;
+    animation: rise var(--t) ease-out forwards; }
+  @keyframes rise {
+    30% { transform: translate(calc(var(--dx) * .4), -35vh) rotate(-8deg); }
+    65% { transform: translate(calc(var(--dx) * .8), -70vh) rotate(8deg); opacity: 1; }
+    100% { transform: translate(var(--dx), -115vh) rotate(0); opacity: 0; } }
+  .pop { animation: pop .5s ease-out; }
+  @keyframes pop { 40% { transform: scale(1.35); } }
+</style>
+</head>
+<body>
+<video id="video" playsinline muted autoplay></video>
+<canvas id="canvas"></canvas>
+
+<div id="start">
+  <button id="play" aria-label="Play"><svg class="icon" viewBox="0 0 48 48" style="fill:currentColor"><path d="M14 8l26 16-26 16z"/></svg></button>
+  <div id="startStars"></div>
+</div>
+
+<div id="game">
+  <button id="home" class="corner" aria-label="Back"><svg class="icon" viewBox="0 0 32 32"><path d="M4 15L16 5l12 10M8 12v15h16V12"/></svg></button>
+  <div id="starCount"></div>
+  <div id="cards">
+    <div class="card" id="cardL"></div>
+    <div class="card" id="cardR"></div>
+  </div>
+  <div id="hint"></div>
+  <div id="tut">🙋</div>
+  <div id="bubble">
+    <svg viewBox="0 0 100 100"><circle id="ringBg" cx="50" cy="50" r="44"/>
+      <circle id="ring" cx="50" cy="50" r="44" stroke-dasharray="276.5" stroke-dashoffset="276.5"/></svg>
+  </div>
+  <button id="next" class="corner" aria-label="Next"><svg class="icon" viewBox="0 0 32 32"><path d="M6 16h20M18 8l8 8-8 8"/></svg></button>
+</div>
+<div id="loading"><span>🙋</span></div>
+
+<script>
+const HOLD_MS = 1000;                       // an answer must be held this long
+const RING = 276.5;                         // circumference of the progress ring (2·π·44)
+const LEVEL_STARS = [0, 5, 12, 20, 30];     // stars needed to reach each level
+const MAX_BY_LEVEL = [5, 10, 20, 50, 99];   // biggest number at each level
+const EQUAL_CHANCE = 0.2;                   // how often both numbers are the same
+const CHEERS = ['❤️', '🎈', '⭐', '🌟', '💖', '🎉', '🦄', '🌈'];
+
+const $ = id => document.getElementById(id);
+const video = $('video'), canvas = $('canvas'), ctx = canvas.getContext('2d');
+
+let stars = load();
+let task = null;          // { a: left number, b: right number, answer: 'L' | 'R' | 'E' }
+let pose = null;          // MediaPipe PoseLandmarker
+let playing = false;
+let celebrating = false;
+let current = null;       // answer the child is showing now: 'L' | 'R' | 'E' | null (arms down)
+let since = 0;            // when `current` started
+let needDown = false;     // arms must come down before a new answer counts
+let raw = null;           // answer seen in the latest frame, before needDown
+let lastPersonSeen = 0;
+let skeleton = null;      // arm points on screen, for drawing
+
+function load() { try { return +localStorage.getItem('which_is_bigger_stars') || 0; } catch { return 0; } }
+function save() { try { localStorage.setItem('which_is_bigger_stars', stars); } catch {} }
+
+// ---------- tasks ----------
+const rnd = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+const level = () => LEVEL_STARS.filter(s => stars >= s).length - 1;
+
+function makeTask(prev) {
+  if (!prev && stars === 0) return { a: 1, b: 4, answer: 'R' }; // tutorial: an easy first one
+  const max = MAX_BY_LEVEL[level()];
+  let a, b;
+  do {
+    a = rnd(1, max);
+    if (Math.random() < EQUAL_CHANCE) b = a;
+    else do { b = rnd(1, max); } while (b === a);
+  } while (prev && a === prev.a && b === prev.b);
+  return { a, b, answer: a > b ? 'L' : a < b ? 'R' : 'E' };
+}
+
+// a number as tens rods and ones dots (rows of 5), so 34 looks like ||| ••••
+function picture(n) {
+  const tens = Math.floor(n / 10), ones = n % 10;
+  let html = '';
+  if (tens) html += '<div class="rods">' + ('<div class="rod">' + '<i></i>'.repeat(10) + '</div>').repeat(tens) + '</div>';
+  if (ones) html += '<div class="dots">' + '<span class="dot"></span>'.repeat(ones) + '</div>';
+  return html;
+}
+
+function showTask() {
+  for (const [id, n] of [['cardL', task.a], ['cardR', task.b]]) {
+    $(id).innerHTML = `<div class="num">${n}</div>${picture(n)}`;
+    $(id).className = 'card';
+  }
+}
+
+function nextTask() {
+  const first = !task;
+  task = makeTask(task);
+  celebrating = false;
+  needDown = !first;     // a hand still up from the last answer must not answer this one
+  current = null;
+  const tut = first && stars === 0;
+  $('tut').style.display = tut ? 'block' : 'none';
+  $('tut').style.right = '8vw';
+  showTask();
+}
+
+// ---------- pose ----------
+// Pose landmarks: 0 nose, 11/12 shoulders, 13/14 elbows, 15/16 wrists.
+// A hand is "up" when its wrist is above the nose. The side is taken from where the wrist
+// is on the (mirrored) screen, so the child's right hand counts for the right number.
+function readAnswer(lm) {
+  const nose = lm[0];
+  if (!nose || nose.visibility < 0.5) return { seen: false, answer: null };
+  let left = false, right = false;
+  for (const w of [lm[15], lm[16]]) {
+    if (w.visibility < 0.5 || w.y > nose.y) continue;
+    // image x grows to the person's left; mirrored, smaller image x is the screen's right
+    if (w.x < nose.x) right = true; else left = true;
+  }
+  return { seen: true, answer: left && right ? 'E' : left ? 'L' : right ? 'R' : null };
+}
+
+function keepAwake() { navigator.wakeLock?.request('screen').catch(() => {}); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && pose) keepAwake(); });
+
+async function startCamera() {
+  $('loading').style.display = 'flex';
+  try {
+    video.srcObject = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+    await video.play();
+    keepAwake();
+    const base = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+    const { FilesetResolver, PoseLandmarker } = await import(`${base}/vision_bundle.mjs`);
+    const files = await FilesetResolver.forVisionTasks(`${base}/wasm`);
+    const make = delegate => PoseLandmarker.createFromOptions(files, {
+      baseOptions: { delegate,
+        modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task' },
+      runningMode: 'VIDEO', numPoses: 1,
+    });
+    pose = await make('GPU').catch(() => make('CPU'));
+    $('loading').style.display = 'none';
+  } catch (e) {
+    console.error(e);
+    $('loading').innerHTML = '<span style="animation:none">📷 ✖️</span>'; // no camera: nothing to play with
+    pose = null;
+  }
+}
+
+// video fraction -> screen pixel, matching object-fit: cover and the mirror flip
+function toScreen(p) {
+  const W = innerWidth, H = innerHeight;
+  const s = Math.max(W / video.videoWidth, H / video.videoHeight);
+  return { x: W - ((W - video.videoWidth * s) / 2 + p.x * video.videoWidth * s), y: (H - video.videoHeight * s) / 2 + p.y * video.videoHeight * s };
+}
+
+let lastVideoTime = -1;
+function track(now) {
+  if (!pose || video.currentTime === lastVideoTime) return undefined;
+  lastVideoTime = video.currentTime;
+  const lm = pose.detectForVideo(video, now).landmarks[0];
+  skeleton = lm ? lm.map(toScreen) : null;
+  if (!lm) return null;
+  const r = readAnswer(lm);
+  if (r.seen) lastPersonSeen = now;
+  return r.answer;
+}
+
+// ---------- game loop ----------
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (!playing) return;
+  const a = track(now);
+  if (a !== undefined && !celebrating) {
+    raw = a;
+    if (a === null) needDown = false;
+    const ans = needDown ? null : a;
+    if (ans !== current) { current = ans; since = now; }
+  }
+  let held = 0;
+  if (!celebrating && current) {
+    held = now - since;
+    if (held >= HOLD_MS) { current === task.answer ? win() : wrong(current); held = 0; }
+  }
+  $('ring').style.strokeDashoffset = RING * (1 - Math.min(1, celebrating ? 1 : held / HOLD_MS));
+  $('cardL').classList.toggle('pick', !celebrating && (current === 'L' || current === 'E'));
+  $('cardR').classList.toggle('pick', !celebrating && (current === 'R' || current === 'E'));
+  updateHint(now);
+  draw();
+}
+
+// hints without words: nobody seen -> 🧍 (step back), hands still up from last time -> 👇
+function updateHint(now) {
+  let h = '';
+  if (pose && !celebrating) {
+    if (now - lastPersonSeen > 3000) h = '🧍';
+    else if (needDown && raw) h = '👇';
+  }
+  $('hint').textContent = h;
+  $('hint').style.display = h ? 'block' : 'none';
+}
+
+const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16]];
+function draw() {
+  const dpr = devicePixelRatio || 1;
+  if (canvas.width !== innerWidth * dpr) { canvas.width = innerWidth * dpr; canvas.height = innerHeight * dpr; }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, innerWidth, innerHeight);
+  if (!skeleton) return;
+  ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (const [a, b] of BONES) { ctx.moveTo(skeleton[a].x, skeleton[a].y); ctx.lineTo(skeleton[b].x, skeleton[b].y); }
+  ctx.stroke();
+  ctx.fillStyle = '#ffd84d'; ctx.shadowColor = '#ffd84d'; ctx.shadowBlur = 18;
+  for (const i of [15, 16]) { ctx.beginPath(); ctx.arc(skeleton[i].x, skeleton[i].y, 16, 0, 7); ctx.fill(); }
+  ctx.shadowBlur = 0;
+}
+
+// ---------- feedback ----------
+let audio;
+function tone(freqs, step, type = 'triangle') {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    freqs.forEach((f, i) => {
+      const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * step;
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.3, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+      o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.55);
+    });
+  } catch {}
+}
+const chime = () => tone([523, 659, 784, 1047], 0.12);
+
+function win() {
+  celebrating = true;
+  $('tut').style.display = 'none';
+  stars++;
+  save();
+  if (task.answer !== 'R') $('cardL').classList.add('win');
+  if (task.answer !== 'L') $('cardR').classList.add('win');
+  $('starCount').textContent = '⭐ ' + stars;
+  $('starCount').classList.remove('pop'); void $('starCount').offsetWidth; $('starCount').classList.add('pop');
+  chime();
+  for (let i = 0; i < 16; i++) {
+    const el = document.createElement('div');
+    el.className = 'fly';
+    el.textContent = CHEERS[rnd(0, CHEERS.length - 1)];
+    el.style.left = rnd(0, 90) + 'vw';
+    el.style.setProperty('--dx', rnd(-15, 15) + 'vw');
+    el.style.setProperty('--t', (1.8 + Math.random() * 1.2) + 's');
+    el.style.animationDelay = Math.random() * 0.5 + 's';
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 4000);
+  }
+  setTimeout(() => { if (playing) nextTask(); }, 2500);
+}
+
+// wrong answer: shake the chosen card(s), soft low sound, no penalty; arms down to try again
+function wrong(ans) {
+  tone([220, 196], 0.15, 'sine');
+  for (const id of ans === 'E' ? ['cardL', 'cardR'] : [ans === 'L' ? 'cardL' : 'cardR']) {
+    $(id).classList.remove('shake'); void $(id).offsetWidth; $(id).classList.add('shake');
+  }
+  needDown = true;
+  current = null;
+}
+
+// ---------- start / stop ----------
+function showStart() {
+  playing = false;
+  $('game').style.display = 'none';
+  $('start').style.display = 'flex';
+  $('startStars').textContent = '⭐ ' + stars;
+  skeleton = null; draw();
+}
+
+$('play').onclick = async () => {
+  chime(); // the first tap also unlocks sound on phones
+  try { navigator.audioSession && (navigator.audioSession.type = 'playback'); } catch {}
+  $('start').style.display = 'none';
+  $('game').style.display = 'block';
+  $('starCount').textContent = '⭐ ' + stars;
+  task = null;
+  lastPersonSeen = performance.now();
+  nextTask();
+  playing = true;
+  if (!pose) await startCamera();
+};
+$('home').onclick = showStart;
+$('next').onclick = () => { if (!celebrating) nextTask(); };
+
+showStart();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
