@@ -77,6 +77,16 @@
     100% { transform: translate(var(--dx), -115vh) rotate(0); opacity: 0; } }
   .pop { animation: pop .5s ease-out; }
   @keyframes pop { 40% { transform: scale(1.35); } }
+
+  /* dots on/off switch (menu only); body.nodots hides the counting pictures */
+  #dotsBtn { position: fixed; top: calc(12px + env(safe-area-inset-top)); right: 12px; width: 56px; height: 56px;
+    min-width: 0; min-height: 0; border-radius: 50%; background: rgba(255,255,255,.18); box-shadow: none; }
+  #dotsBtn svg { width: 34px; height: 34px; }
+  #dotsBtn circle { fill: #ffd84d; }
+  #dotsBtn .slash { display: none; stroke: #ff5a5a; stroke-width: 3.5; stroke-linecap: round; }
+  .nodots #dotsBtn circle { opacity: .35; }
+  .nodots #dotsBtn .slash { display: inline; }
+  .nodots .dots, .nodots .rods { display: none; }
 </style>
 </head>
 <body>
@@ -84,6 +94,9 @@
 <canvas id="canvas"></canvas>
 
 <div id="start">
+  <button id="dotsBtn" aria-label="Dots"><svg viewBox="0 0 32 32">
+    <circle cx="9" cy="9" r="3.5"/><circle cx="23" cy="9" r="3.5"/><circle cx="16" cy="16" r="3.5"/><circle cx="9" cy="23" r="3.5"/><circle cx="23" cy="23" r="3.5"/>
+    <path class="slash" d="M5 27L27 5"/></svg></button>
   <button id="play" aria-label="Play"><svg class="icon" viewBox="0 0 48 48" style="fill:currentColor"><path d="M14 8l26 16-26 16z"/></svg></button>
   <div id="startStars"></div>
 </div>
@@ -363,6 +376,13 @@ $('next').onclick = () => { if (!celebrating) nextTask(); };
 
 showStart();
 requestAnimationFrame(loop);
+
+// dots on/off switch, remembered on this device
+try { document.body.classList.toggle('nodots', localStorage.getItem('which_is_bigger_nodots') === '1'); } catch {}
+$('dotsBtn').onclick = () => {
+  const off = document.body.classList.toggle('nodots');
+  try { localStorage.setItem('which_is_bigger_nodots', off ? '1' : '0'); } catch {}
+};
 </script>
 </body>
 </html>
